@@ -39,10 +39,17 @@ jobs:
           git add data site
           if git diff --staged --quiet; then
             echo "没有新内容，跳过提交"
-          else
-            git commit -m "chore: 更新文献速递 $(date -u +'%Y-%m-%d %H:%M UTC')"
-            git push
+            exit 0
           fi
+          git commit -m "chore: 更新文献速递 $(date -u +'%Y-%m-%d %H:%M UTC')"
+          # 仓库可能在运行期间被网页端编辑抢先，先 rebase 再推，最多重试 3 次
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main || true
+            if git push; then echo "推送成功"; exit 0; fi
+            echo "推送被拒，第 $i 次重试"; sleep 5
+          done
+          echo "推送连续失败" >&2
+          exit 1
 
       - name: 写入运行摘要
         run: |
