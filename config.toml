@@ -109,7 +109,13 @@ name = "WIREs Comput. Mol. Sci."
 color = "#CECBF6"
 
 [[journals]]
-issn = "0031-9007"
-label = "PRL"
-name = "Phys. Rev. Lett."
-color = "#F09595"
+issn = "0002-7863"
+label = "JACS"
+name = "J. Am. Chem. Soc."
+color = "#E24B4A"
+
+[[journals]]
+issn = "1433-7851"
+label = "Angew"
+name = "Angew. Chem. Int. Ed."
+color = "#C0DD97"
