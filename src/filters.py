@@ -7,18 +7,26 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # 兜底清单：config 里没写也能挡住最常见的几类（ACS/RSC/Wiley 的老套路）
 DEFAULT_PATTERNS = [
     r"^(issue\s+)?(editorial\s+)?masthead$",
     r"issue\s+publication\s+information",
     r"^issue\s+information$",
-    r"^(inside\s+)?(front|back)\s+cover$",
+    r"^(inside|outside)?\s*(front|back)\s*cover\b",
+    r"^frontispiece\b",
     r"^contents\s+list$",
     r"^table\s+of\s+contents$",
     r"^in\s+this\s+issue$",
     r"^front\s+matter$",
+    r"^tribute\s+to\b",
 ]
+
+
+def _norm_name(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text or "").lower()
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", text)
 
 
 def compile_patterns(cfg: dict) -> list[re.Pattern]:
@@ -37,7 +45,13 @@ def is_front_matter(paper: dict, patterns: list[re.Pattern], drop_anonymous: boo
     title = (paper.get("title") or "").strip()
     if any(p.search(title) for p in patterns):
         return True
-    if drop_anonymous and not paper.get("authors") and not paper.get("abs"):
+    authors = paper.get("authors") or []
+    has_abs = bool(paper.get("abs"))
+    if drop_anonymous and not authors and not has_abs:
+        return True
+    # Wiley 的作者简介 / 编委介绍页：标题就是唯一作者的姓名，且没有摘要
+    # （Crossref 里它们是 journal-article，标题如 "Ji-Min Yang"）
+    if not has_abs and len(authors) == 1 and _norm_name(title) == _norm_name(authors[0]):
         return True
     return False
 
