@@ -25,11 +25,15 @@ drop_titles = [
   '^(issue\s+)?(editorial\s+)?masthead$',
   'issue\s+publication\s+information',
   '^issue\s+information$',
-  '^(inside\s+)?(front|back)\s+cover$',
+  # Wiley 的封面/卷首图条目：'Inside Front Cover: xxx'、'Outside Back Cover: xxx'、'Frontispiece: xxx'
+  '^(inside|outside)?\s*(front|back)\s*cover\b',
+  '^frontispiece\b',
   '^contents\s+list$',
   '^table\s+of\s+contents$',
   '^in\s+this\s+issue$',
   '^front\s+matter$',
+  # 纪念/讣告类
+  '^tribute\s+to\b',
 ]
 # 无作者且无摘要的条目一律视为非研究内容（前置内容几乎都长这样）
 drop_anonymous = true
