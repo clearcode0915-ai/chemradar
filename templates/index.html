@@ -36,7 +36,9 @@ mark{background:transparent;color:var(--mark);font-weight:500}
 :root[data-theme="light"] mark{background:#fdf3c8;color:#6b5310}
 
 /* ── 头部 ───────────────────────────── */
-.hdr{position:sticky;top:0;z-index:20;background:var(--bg2);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid var(--bd)}
+.hdr{position:sticky;top:0;z-index:20;background:var(--bg2);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid var(--bd);
+  transition:transform .28s cubic-bezier(.4,0,.2,1);will-change:transform}
+.hdr.hide{transform:translateY(-100%)}
 .hdr-in{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 20px 12px}
 .brand h1{margin:0;font-size:20px;font-weight:500;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
 .brand h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 18%,transparent)}
@@ -436,6 +438,29 @@ footer .sep{margin:0 7px;opacity:.5}
     if(e.key === '/' && document.activeElement !== $('#q')){ e.preventDefault(); $('#q').focus(); }
     if(e.key === 'Escape' && document.activeElement === $('#q')){ $('#q').blur(); }
   });
+
+  /* 顶部固定栏：下滑收起、上滑滑出 */
+  const hdr = document.querySelector('.hdr');
+  let hdrLastY = window.scrollY, hdrAcc = 0, hdrRaf = null, hdrHidden = false;
+  const setHdr = hide => {
+    if(hide === hdrHidden) return;
+    hdrHidden = hide;
+    hdr.classList.toggle('hide', hide);
+  };
+  window.addEventListener('scroll', () => {
+    if(hdrRaf) return;
+    hdrRaf = requestAnimationFrame(() => {
+      hdrRaf = null;
+      const y = Math.max(0, window.scrollY);
+      const dy = y - hdrLastY;
+      hdrLastY = y;
+      if(y < 60){ setHdr(false); hdrAcc = 0; return; }   // 贴近顶部必显示
+      hdrAcc += dy;
+      if(hdrAcc > 14){ setHdr(true); hdrAcc = 0; }        // 向下累计超过阈值 → 收起
+      else if(hdrAcc < -10){ setHdr(false); hdrAcc = 0; } // 向上累计超过阈值 → 滑出
+    });
+  }, { passive: true });
+  hdr.addEventListener('focusin', () => setHdr(false));  // 在栏内输入/点击时强制显示
 
   /* 返回顶部 */
   const totop = $('#totop');
