@@ -26,7 +26,7 @@ def main() -> int:
     ap.add_argument("--no-translate", action="store_true", help="跳过标题翻译")
     ap.add_argument("--budget", type=int, default=None,
                     help="本轮翻译字符预算（默认取 config.toml；首次补全可临时调大）")
-    ap.add_argument("--pace", type=float, default=0.5, help="两次翻译请求的间隔秒数")
+    ap.add_argument("--pace", type=float, default=0.9, help="两次翻译请求的间隔秒数")
     args = ap.parse_args()
 
     t0 = time.time()
