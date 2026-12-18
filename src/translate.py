@@ -106,12 +106,12 @@ def translate_title(title: str, lang: str, email: str) -> str | None:
 
 
 def translate_papers(papers: list[dict], cfg: dict, budget: int | None = None,
-                     pace: float = 0.5) -> dict[str, str]:
+                     pace: float = 0.9) -> dict[str, str]:
     """返回 {paper_id: 中文标题}，并把新译文写进缓存。
 
     顺序执行 + 固定间隔：免费接口按 IP 限流，并发只会换来 429。
-    失败按 5/10/20/40s 退避重试，连续 6 次仍失败或退避累计超 300s 则本轮收工；
-    已译部分每 20 条落盘一次，跑一半中断也不白干。
+    失败按 6/12/24/48/60s 退避重试，连续 8 次仍失败或退避累计超 420s 则本轮收工；
+    首轮没译完的条目会等 45s 再补一轮。已译部分每 20 条落盘一次，跑一半中断也不白干。
     """
     tcfg = cfg.get("translate", {}) or {}
     if (tcfg.get("backend") or "none").lower() != "mymemory":
@@ -139,26 +139,40 @@ def translate_papers(papers: list[dict], cfg: dict, budget: int | None = None,
         used += len(title)
         todo.append((paper["id"], title))
 
-    done = fails = slept = 0
-    for pid, title in todo:
-        zh = translate_title(title, lang, email)
-        if zh:
-            cache[_hash(title)] = zh
-            out[pid] = zh
-            done += 1
-            fails = 0
-            if done % 20 == 0:
-                write_json(CACHE, cache)
-            time.sleep(pace)
-            continue
-        # 失败：退避后再试，别因为一次 429 就放弃剩下的几百条
-        fails += 1
-        wait = min(45, 5 * 2 ** (fails - 1))
-        if fails >= 6 or slept + wait > 300 or _exhausted.is_set():
-            log(f"  · 连续 {fails} 次失败（已退避 {slept}s），本轮提前收工")
+    done = 0
+    pending = list(todo)
+    for attempt in (1, 2):
+        if not pending:
             break
-        time.sleep(wait)
-        slept += wait
+        if attempt == 2:
+            log(f"  · 首轮仍有 {len(pending)} 条未译，等 45s 后补一轮")
+            time.sleep(45)
+        fails = slept = 0
+        remaining: list[tuple[str, str]] = []
+        for idx, (pid, title) in enumerate(pending):
+            zh = translate_title(title, lang, email)
+            if zh:
+                cache[_hash(title)] = zh
+                out[pid] = zh
+                done += 1
+                fails = 0
+                if done % 20 == 0:
+                    write_json(CACHE, cache)
+                time.sleep(pace)
+                continue
+            remaining.append((pid, title))
+            # 失败：退避后再试，别因为一次 429 就放弃剩下的几百条
+            fails += 1
+            wait = min(60, 6 * 2 ** (fails - 1))
+            if fails >= 8 or slept + wait > 420 or _exhausted.is_set():
+                remaining.extend(pending[idx + 1:])
+                log(f"  · 连续 {fails} 次失败（已退避 {slept}s），本轮提前收工")
+                break
+            time.sleep(wait)
+            slept += wait
+        pending = remaining
+        if _exhausted.is_set():
+            break
 
     # 只保留仍在用的译文，避免缓存无限增长
     alive = {_hash(p["title"]) for p in papers}
